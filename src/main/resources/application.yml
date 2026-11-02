@@ -1,0 +1,92 @@
+spring:
+  application:
+    name: balaji-electricals-api
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/balaji_store}
+    username: ${DB_USERNAME:balaji}
+    password: ${DB_PASSWORD}            # required - no default on purpose
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 10000
+
+  jpa:
+    open-in-view: false                 # all entity -> DTO mapping happens inside services
+    hibernate:
+      ddl-auto: validate                # schema is owned by Flyway (db/migration)
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: native      # real client IP behind nginx / a load balancer (used for rate limiting)
+  compression:
+    enabled: true
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+# ---------------------------------------------------------------------------
+# Application settings
+# ---------------------------------------------------------------------------
+app:
+  jwt:
+    # REQUIRED. At least 32 characters. Generate with:  openssl rand -base64 48
+    secret: ${JWT_SECRET}
+    issuer: balaji-electricals-api
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+
+  cors:
+    # Comma-separated list of browser origins allowed to call the API
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+  admin:
+    # If set, this admin is created on startup when it does not exist yet.
+    # (An existing admin's password is never overwritten.) Minimum password length: 12.
+    username: ${ADMIN_USERNAME:}
+    password: ${ADMIN_PASSWORD:}
+
+  rate-limit:
+    login-per-minute: 10
+    orders-per-minute: 12
+
+# ---------------------------------------------------------------------------
+# Store / invoicing settings
+# ---------------------------------------------------------------------------
+store:
+  name: Balaji Electricals
+  address: "7/149, Main Road (NH-44 Salem - Namakkal Bye-Pass), Kalangani, Namakkal - 637014, Tamil Nadu"
+  gstin: 33BIBPR8021G1ZH
+  phones:
+    - "94421 90934"
+    - "97897 76313"
+  invoice-prefix: BE
+  gst-rate: 18                          # prices are GST-inclusive
+  free-delivery-threshold: 10000
+  default-fulfillment: "Same-Day Site Delivery (Kalangani / Namakkal)"
+  coupons:
+    BALAJI5:
+      percent: 5
+      min-order: 2000
+
+logging:
+  level:
+    root: INFO
+    com.balajielectricals: INFO
