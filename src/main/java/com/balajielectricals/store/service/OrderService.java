@@ -24,6 +24,11 @@ import com.balajielectricals.store.repository.OrderRepository;
 import com.balajielectricals.store.repository.ProductRepository;
 import com.balajielectricals.store.util.Gstin;
 import com.balajielectricals.store.util.PhoneNumbers;
+import com.balajielectricals.store.event.OrderEvents.OrderCancelledEvent;
+import com.balajielectricals.store.event.OrderEvents.OrderConfirmedEvent;
+import com.balajielectricals.store.event.OrderEvents.OrderDeliveredEvent;
+import com.balajielectricals.store.event.OrderEvents.OrderPlacedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -59,10 +64,13 @@ public class OrderService {
     private final OrderMapper mapper;
     private final StoreProperties store;
     private final Clock clock;
+    private final ApplicationEventPublisher eventPublisher;
+    private final InvoicePdfGenerator pdfGenerator;
 
     public OrderService(ProductRepository products, CustomerRepository customers, OrderRepository orders,
                         InvoiceNumberService invoiceNumbers, PricingService pricing, OrderMapper mapper,
-                        StoreProperties store, Clock clock) {
+                        StoreProperties store, Clock clock, ApplicationEventPublisher eventPublisher,
+                        InvoicePdfGenerator pdfGenerator) {
         this.products = products;
         this.customers = customers;
         this.orders = orders;
@@ -71,6 +79,8 @@ public class OrderService {
         this.mapper = mapper;
         this.store = store;
         this.clock = clock;
+        this.eventPublisher = eventPublisher;
+        this.pdfGenerator = pdfGenerator;
     }
 
     // ------------------------------------------------------- public checkout
@@ -121,7 +131,17 @@ public class OrderService {
         order.setBuyerAddress(address);
         order.setBuyerGstin(buyerGstin);
         order.setSellerGstin(store.gstin());
-        order.setFulfillment(firstNonBlank(request.fulfillment(), store.defaultFulfillment()));
+        String fulfillment = firstNonBlank(request.fulfillment(), store.defaultFulfillment());
+        order.setFulfillment(fulfillment);
+        String defaultEta = fulfillment.toLowerCase(Locale.ROOT).contains("pickup")
+                ? "Ready in 45 Mins at Kalangani Store"
+                : "Today by 5:00 PM (IST)";
+        order.setEstimatedDeliveryTime(defaultEta);
+        order.setWhatsappOptIn(request.whatsappOptIn() == null || request.whatsappOptIn());
+        if (request.whatsappPhone() != null && !request.whatsappPhone().isBlank()) {
+            order.setWhatsappPhone(PhoneNumbers.normalizeIndianMobile(request.whatsappPhone()));
+        }
+        order.setWhatsappStatus(order.isWhatsappOptIn() ? "PENDING" : "OPTED_OUT");
         order.setCouponCode(totals.couponCode());
         order.setCouponPercent(totals.couponPercent());
         order.setGstRate(totals.gstRate());
@@ -142,7 +162,12 @@ public class OrderService {
                     line.mrp(), line.unitPrice(), line.bulkApplied(), line.lineTotal()));
         }
 
-        return mapper.toResponse(orders.save(order));
+        Order saved = orders.save(order);
+        if (saved.isWhatsappOptIn()) {
+            eventPublisher.publishEvent(new OrderPlacedEvent(saved));
+        }
+
+        return mapper.toResponse(saved);
     }
 
     // ------------------------------------------------------ admin workflow
@@ -169,11 +194,15 @@ public class OrderService {
 
     @Transactional
     public OrderResponse update(Long id, OrderUpdateRequest request) {
-        if (request.status() == null && request.paymentStatus() == null) {
-            throw new BusinessRuleException("NOTHING_TO_UPDATE", "Send 'status' and/or 'paymentStatus'");
+        if (request.status() == null && request.paymentStatus() == null && request.estimatedDeliveryTime() == null) {
+            throw new BusinessRuleException("NOTHING_TO_UPDATE", "Send 'status', 'paymentStatus' and/or 'estimatedDeliveryTime'");
         }
         Order order = find(id);
         Instant now = clock.instant();
+
+        if (request.estimatedDeliveryTime() != null && !request.estimatedDeliveryTime().isBlank()) {
+            order.setEstimatedDeliveryTime(request.estimatedDeliveryTime().trim());
+        }
 
         // payment first, so one request can say { status: CANCELLED, paymentStatus: PENDING } for a refund
         if (request.paymentStatus() != null && request.paymentStatus() != order.getPaymentStatus()) {
@@ -181,7 +210,15 @@ public class OrderService {
             order.setPaidAt(request.paymentStatus() == PaymentStatus.PAID ? now : null);
         }
         if (request.status() != null && request.status() != order.getStatus()) {
+            OrderStatus oldStatus = order.getStatus();
             changeStatus(order, request.status(), now);
+            if (request.status() == OrderStatus.CONFIRMED) {
+                eventPublisher.publishEvent(new OrderConfirmedEvent(order));
+            } else if (request.status() == OrderStatus.DELIVERED) {
+                eventPublisher.publishEvent(new OrderDeliveredEvent(order));
+            } else if (request.status() == OrderStatus.CANCELLED) {
+                eventPublisher.publishEvent(new OrderCancelledEvent(order));
+            }
         }
 
         if (order.getStatus() == OrderStatus.CANCELLED && order.getPaymentStatus() == PaymentStatus.PAID) {
@@ -189,6 +226,29 @@ public class OrderService {
                     "A paid order cannot be cancelled until its payment is reset to PENDING (refund recorded)");
         }
         return mapper.toResponse(order);
+    }
+
+    @Transactional
+    public OrderResponse resendWhatsApp(Long id) {
+        Order order = find(id);
+        if (!order.isWhatsappOptIn()) {
+            order.setWhatsappOptIn(true);
+        }
+        order.setWhatsappStatus("PENDING");
+        order.setWhatsappError(null);
+        orders.save(order);
+
+        if (order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.DELIVERED) {
+            eventPublisher.publishEvent(new OrderConfirmedEvent(order));
+        } else {
+            eventPublisher.publishEvent(new OrderPlacedEvent(order));
+        }
+        return mapper.toResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] getInvoicePdf(Long id) {
+        return pdfGenerator.generateInvoicePdf(find(id));
     }
 
     // --------------------------------------------------------------- helpers

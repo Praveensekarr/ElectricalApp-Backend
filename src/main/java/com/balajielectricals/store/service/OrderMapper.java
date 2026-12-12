@@ -45,11 +45,13 @@ public class OrderMapper {
                 o.getId(), o.getInvoiceNumber(), o.getInvoiceDate(), o.getStatus(), o.getPaymentStatus(), o.getPaidAt(),
                 new OrderResponse.Seller(store.name(), store.address(), store.phones(), o.getSellerGstin()),
                 new OrderResponse.Buyer(o.getBuyerName(), o.getBuyerPhone(), o.getBuyerAddress(), o.getBuyerGstin()),
-                o.getFulfillment(), toPricing(o), o.getCreatedAt());
+                o.getFulfillment(), toPricing(o), o.getCreatedAt(),
+                o.isWhatsappOptIn(), o.getWhatsappPhone(), o.getEstimatedDeliveryTime(), o.getWhatsappStatus());
     }
 
     public OrderSummaryResponse toSummary(Order o) {
         return new OrderSummaryResponse(o.getId(), o.getInvoiceNumber(), o.getInvoiceDate(), o.getStatus(),
-                o.getPaymentStatus(), o.getBuyerName(), o.getBuyerPhone(), o.getGrandTotal(), o.getCreatedAt());
+                o.getPaymentStatus(), o.getBuyerName(), o.getBuyerPhone(), o.getGrandTotal(), o.getCreatedAt(),
+                o.getEstimatedDeliveryTime(), o.getWhatsappStatus());
     }
 }

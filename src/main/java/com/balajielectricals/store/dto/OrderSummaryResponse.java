@@ -10,5 +10,6 @@ import java.time.LocalDate;
 public record OrderSummaryResponse(
         Long id, String invoiceNumber, LocalDate invoiceDate,
         OrderStatus status, PaymentStatus paymentStatus,
-        String buyerName, String buyerPhone, BigDecimal grandTotal, Instant createdAt) {
+        String buyerName, String buyerPhone, BigDecimal grandTotal, Instant createdAt,
+        String estimatedDeliveryTime, String whatsappStatus) {
 }

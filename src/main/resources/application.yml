@@ -67,6 +67,14 @@ app:
     login-per-minute: 10
     orders-per-minute: 12
 
+  whatsapp:
+    provider: ${WHATSAPP_PROVIDER:mock}
+    token: ${WHATSAPP_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    api-version: ${WHATSAPP_API_VERSION:v20.0}
+    store-alert-phone: ${WHATSAPP_STORE_ALERT_PHONE:919442190934}
+    enabled: ${WHATSAPP_ENABLED:true}
+
 # ---------------------------------------------------------------------------
 # Store / invoicing settings
 # ---------------------------------------------------------------------------

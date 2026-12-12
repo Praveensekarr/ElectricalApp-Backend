@@ -8,9 +8,13 @@ import com.balajielectricals.store.dto.OrderUpdateRequest;
 import com.balajielectricals.store.dto.PageResponse;
 import com.balajielectricals.store.service.OrderService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -45,5 +49,22 @@ public class AdminOrderController {
     @PatchMapping("/{id}")
     public OrderResponse update(@PathVariable Long id, @Valid @RequestBody OrderUpdateRequest request) {
         return orderService.update(id, request);
+    }
+
+    /** Manually re-trigger WhatsApp order notification / invoice dispatch */
+    @PostMapping("/{id}/resend-whatsapp")
+    public OrderResponse resendWhatsApp(@PathVariable Long id) {
+        return orderService.resendWhatsApp(id);
+    }
+
+    /** Download official GST Tax Invoice as PDF */
+    @GetMapping(value = "/{id}/invoice-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long id) {
+        byte[] pdf = orderService.getInvoicePdf(id);
+        OrderResponse order = orderService.get(id);
+        String filename = "Invoice_" + order.invoiceNumber().replace("/", "_") + ".pdf";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(pdf);
     }
 }

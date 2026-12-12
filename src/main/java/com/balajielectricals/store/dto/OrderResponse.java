@@ -19,7 +19,11 @@ public record OrderResponse(
         Buyer buyer,
         String fulfillment,
         PricingResponse pricing,
-        Instant createdAt) {
+        Instant createdAt,
+        boolean whatsappOptIn,
+        String whatsappPhone,
+        String estimatedDeliveryTime,
+        String whatsappStatus) {
 
     public record Seller(String name, String address, List<String> phones, String gstin) {
     }

@@ -13,5 +13,7 @@ public record OrderRequest(
         @Size(max = 30) String couponCode,
         @Size(max = 200) String fulfillment,
         /** Optional random id (e.g. a UUID) generated per checkout attempt; makes retries and double-clicks safe. */
-        @Size(max = 64) String clientRequestId) {
+        @Size(max = 64) String clientRequestId,
+        Boolean whatsappOptIn,
+        @Size(max = 15) String whatsappPhone) {
 }

@@ -118,6 +118,24 @@ public class Order {
     @Column(name = "free_delivery", nullable = false)
     private boolean freeDelivery;
 
+    @Column(name = "whatsapp_opt_in", nullable = false)
+    private boolean whatsappOptIn = true;
+
+    @Column(name = "whatsapp_phone", length = 15)
+    private String whatsappPhone;
+
+    @Column(name = "estimated_delivery_time", length = 150)
+    private String estimatedDeliveryTime;
+
+    @Column(name = "whatsapp_status", nullable = false, length = 20)
+    private String whatsappStatus = "PENDING";
+
+    @Column(name = "whatsapp_sent_at")
+    private Instant whatsappSentAt;
+
+    @Column(name = "whatsapp_error", length = 500)
+    private String whatsappError;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -202,6 +220,18 @@ public class Order {
     public void setTotalSavings(BigDecimal totalSavings) { this.totalSavings = totalSavings; }
     public boolean isFreeDelivery() { return freeDelivery; }
     public void setFreeDelivery(boolean freeDelivery) { this.freeDelivery = freeDelivery; }
+    public boolean isWhatsappOptIn() { return whatsappOptIn; }
+    public void setWhatsappOptIn(boolean whatsappOptIn) { this.whatsappOptIn = whatsappOptIn; }
+    public String getWhatsappPhone() { return whatsappPhone; }
+    public void setWhatsappPhone(String whatsappPhone) { this.whatsappPhone = whatsappPhone; }
+    public String getEstimatedDeliveryTime() { return estimatedDeliveryTime; }
+    public void setEstimatedDeliveryTime(String estimatedDeliveryTime) { this.estimatedDeliveryTime = estimatedDeliveryTime; }
+    public String getWhatsappStatus() { return whatsappStatus; }
+    public void setWhatsappStatus(String whatsappStatus) { this.whatsappStatus = whatsappStatus; }
+    public Instant getWhatsappSentAt() { return whatsappSentAt; }
+    public void setWhatsappSentAt(Instant whatsappSentAt) { this.whatsappSentAt = whatsappSentAt; }
+    public String getWhatsappError() { return whatsappError; }
+    public void setWhatsappError(String whatsappError) { this.whatsappError = whatsappError; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
