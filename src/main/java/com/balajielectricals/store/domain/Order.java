@@ -40,11 +40,17 @@ public class Order {
     @Column(name = "version", nullable = false)
     private long version;
 
-    @Column(name = "invoice_number", nullable = false, unique = true, length = 24)
+    @Column(name = "invoice_number", unique = true, length = 24)
     private String invoiceNumber;
 
-    @Column(name = "invoice_date", nullable = false)
+    @Column(name = "invoice_date")
     private LocalDate invoiceDate;
+
+    @Column(name = "order_ref", nullable = false, unique = true, updatable = false, length = 20)
+    private String orderRef;
+
+    @Column(name = "public_token", nullable = false, unique = true, updatable = false, length = 32)
+    private String publicToken;
 
     @Column(name = "client_request_id", unique = true, length = 64)
     private String clientRequestId;
@@ -54,11 +60,30 @@ public class Order {
     private OrderStatus status = OrderStatus.PLACED;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 20)
+    private PaymentMethod paymentMethod = PaymentMethod.UPI;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 20)
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    @Column(name = "paid_amount", precision = 12, scale = 2)
+    private BigDecimal paidAmount;
+
+    @Column(name = "paid_by", length = 60)
+    private String paidBy;
+
+    @Column(name = "refund_reference", length = 60)
+    private String refundReference;
+
+    @Column(name = "refunded_by", length = 60)
+    private String refundedBy;
+
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
@@ -136,6 +161,12 @@ public class Order {
     @Column(name = "whatsapp_error", length = 500)
     private String whatsappError;
 
+    @Column(name = "upi_reference", unique = true, length = 60)
+    private String upiReference;
+
+    @Column(name = "payment_reported_at")
+    private Instant paymentReportedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -174,14 +205,30 @@ public class Order {
     public void setInvoiceNumber(String invoiceNumber) { this.invoiceNumber = invoiceNumber; }
     public LocalDate getInvoiceDate() { return invoiceDate; }
     public void setInvoiceDate(LocalDate invoiceDate) { this.invoiceDate = invoiceDate; }
+    public String getOrderRef() { return orderRef; }
+    public void setOrderRef(String orderRef) { this.orderRef = orderRef; }
+    public String getPublicToken() { return publicToken; }
+    public void setPublicToken(String publicToken) { this.publicToken = publicToken; }
     public String getClientRequestId() { return clientRequestId; }
     public void setClientRequestId(String clientRequestId) { this.clientRequestId = clientRequestId; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(PaymentMethod paymentMethod) { this.paymentMethod = paymentMethod; }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
     public void setPaymentStatus(PaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
     public Instant getPaidAt() { return paidAt; }
     public void setPaidAt(Instant paidAt) { this.paidAt = paidAt; }
+    public BigDecimal getPaidAmount() { return paidAmount; }
+    public void setPaidAmount(BigDecimal paidAmount) { this.paidAmount = paidAmount; }
+    public String getPaidBy() { return paidBy; }
+    public void setPaidBy(String paidBy) { this.paidBy = paidBy; }
+    public String getRefundReference() { return refundReference; }
+    public void setRefundReference(String refundReference) { this.refundReference = refundReference; }
+    public String getRefundedBy() { return refundedBy; }
+    public void setRefundedBy(String refundedBy) { this.refundedBy = refundedBy; }
+    public Instant getRefundedAt() { return refundedAt; }
+    public void setRefundedAt(Instant refundedAt) { this.refundedAt = refundedAt; }
     public Customer getCustomer() { return customer; }
     public void setCustomer(Customer customer) { this.customer = customer; }
     public String getBuyerName() { return buyerName; }
@@ -232,6 +279,10 @@ public class Order {
     public void setWhatsappSentAt(Instant whatsappSentAt) { this.whatsappSentAt = whatsappSentAt; }
     public String getWhatsappError() { return whatsappError; }
     public void setWhatsappError(String whatsappError) { this.whatsappError = whatsappError; }
+    public String getUpiReference() { return upiReference; }
+    public void setUpiReference(String upiReference) { this.upiReference = upiReference; }
+    public Instant getPaymentReportedAt() { return paymentReportedAt; }
+    public void setPaymentReportedAt(Instant paymentReportedAt) { this.paymentReportedAt = paymentReportedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

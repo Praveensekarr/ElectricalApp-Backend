@@ -13,6 +13,12 @@ public class OrderEvents {
 
     public record OrderCancelledEvent(Order order) {}
 
+    public record PaymentReportedEvent(Order order) {}
+
+    public record OrderPaidEvent(Order order) {}
+
+    public record OrderRefundedEvent(Order order) {}
+
     public record BookingCreatedEvent(ElectricianBooking booking) {}
 }
 

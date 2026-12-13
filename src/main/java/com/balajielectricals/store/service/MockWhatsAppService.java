@@ -4,6 +4,7 @@ import com.balajielectricals.store.config.AppProperties;
 import com.balajielectricals.store.domain.ElectricianBooking;
 import com.balajielectricals.store.domain.Order;
 import com.balajielectricals.store.domain.OrderItem;
+import com.balajielectricals.store.domain.PaymentMethod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,26 +34,38 @@ public class MockWhatsAppService implements WhatsAppNotificationService {
     @Override
     public void notifyOrderPlacedCustomer(Order order) {
         if (!order.isWhatsappOptIn()) {
-            log.info("Order {}: Customer opted out of WhatsApp updates.", order.getInvoiceNumber());
+            log.info("Order {}: Customer opted out of WhatsApp updates.", order.getOrderRef());
             return;
         }
 
         String targetPhone = getCustomerWhatsAppNumber(order);
+        boolean isCash = order.getPaymentMethod() == PaymentMethod.CASH_AT_STORE;
         StringBuilder sb = new StringBuilder();
         sb.append("\n==================== [WHATSAPP DISPATCH: ORDER PLACED (CUSTOMER)] ====================\n");
         sb.append("To: +91 ").append(targetPhone).append("\n");
         sb.append("--------------------------------------------------------------------------------------\n");
         sb.append("Hello ").append(order.getBuyerName()).append(",\n\n");
         sb.append("Thank you for your order with *Balaji Electricals, Kalangani*!\n");
-        sb.append("We have received your order *#").append(order.getInvoiceNumber()).append("*.\n\n");
+        sb.append("We have received your order *").append(order.getOrderRef()).append("*.\n\n");
         sb.append("*Order Summary:*\n");
         for (OrderItem it : order.getItems()) {
             sb.append("• ").append(it.getQuantity()).append("x ").append(it.getProductName())
               .append(" - ₹").append(it.getLineTotal()).append("\n");
         }
         sb.append("\n*Total Amount:* ₹").append(order.getGrandTotal()).append("\n");
+        sb.append("*Payment Status:* ").append(isCash ? "Pay at Store / Cash" : "Awaiting UPI Payment").append("\n");
         sb.append("*Fulfillment:* ").append(order.getFulfillment() != null ? order.getFulfillment() : "Site Delivery").append("\n\n");
-        sb.append("Our team is preparing your items. You will receive an official GST invoice & delivery ETA once confirmed.\n");
+        if (isCash) {
+            sb.append("Our team will confirm your order shortly. Official GST bill will be issued on confirmation.\n");
+        } else {
+            sb.append("Status: *Awaiting your UPI payment*. Once payment is verified, your official GST invoice & delivery ETA will be sent.\n");
+        }
+        String baseUrl = (props.frontendBaseUrl() == null || props.frontendBaseUrl().isBlank()
+                ? "http://localhost:5173"
+                : props.frontendBaseUrl()).replaceAll("/+$", "");
+        sb.append("Track, pay or cancel: ").append(baseUrl)
+          .append("/?order=").append(order.getId())
+          .append("&t=").append(order.getPublicToken()).append("\n");
         sb.append("Store Desk: 94421 90934 | 97897 76313\n");
         sb.append("======================================================================================\n");
 
@@ -66,15 +79,16 @@ public class MockWhatsAppService implements WhatsAppNotificationService {
         sb.append("\n==================== [WHATSAPP DISPATCH: NEW ORDER (STORE DESK)] ====================\n");
         sb.append("To Store Desk: +").append(storePhone).append("\n");
         sb.append("--------------------------------------------------------------------------------------\n");
-        sb.append("🚨 *NEW ORDER RECEIVED* - #").append(order.getInvoiceNumber()).append("\n\n");
+        sb.append("🚨 *NEW ORDER RECEIVED* - ").append(order.getOrderRef()).append("\n\n");
         sb.append("*Customer:* ").append(order.getBuyerName()).append(" (Phone: ").append(order.getBuyerPhone()).append(")\n");
         sb.append("*Address:* ").append(order.getBuyerAddress()).append("\n");
         if (order.getBuyerGstin() != null && !order.getBuyerGstin().isBlank()) {
             sb.append("*GSTIN:* ").append(order.getBuyerGstin()).append("\n");
         }
+        sb.append("*Payment Method:* ").append(order.getPaymentMethod()).append(" (Awaiting payment/confirmation)\n");
         sb.append("*Fulfillment:* ").append(order.getFulfillment()).append("\n");
         sb.append("*Total Value:* ₹").append(order.getGrandTotal()).append(" (Items: ").append(order.getItems().size()).append(")\n\n");
-        sb.append("👉 Open Admin Portal to review, verify inventory, and confirm dispatch.\n");
+        sb.append("👉 Open Admin Portal to review and verify payment.\n");
         sb.append("======================================================================================\n");
 
         log.info(sb.toString());
@@ -146,16 +160,79 @@ public class MockWhatsAppService implements WhatsAppNotificationService {
             return;
         }
         String targetPhone = getCustomerWhatsAppNumber(order);
+        String docNo = docRef(order);
         StringBuilder sb = new StringBuilder();
         sb.append("\n==================== [WHATSAPP DISPATCH: ORDER CANCELLED] ====================\n");
         sb.append("To: +91 ").append(targetPhone).append("\n");
         sb.append("------------------------------------------------------------------------------\n");
         sb.append("Dear ").append(order.getBuyerName()).append(",\n\n");
-        sb.append("Your order *#").append(order.getInvoiceNumber()).append("* has been cancelled.\n");
+        sb.append("Your order *").append(docNo).append("* has been cancelled.\n");
         sb.append("Any reserved inventory has been released. If this was unexpected, please contact us at 94421 90934.\n");
         sb.append("==============================================================================\n");
 
         log.info(sb.toString());
+    }
+
+    @Override
+    public void notifyPaymentReportedStoreAlert(Order order) {
+        String storePhone = props.whatsapp().storeAlertPhone();
+        String ref = order.getUpiReference() != null && !order.getUpiReference().isBlank()
+                ? order.getUpiReference()
+                : "Not provided";
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n==================== [WHATSAPP DISPATCH: PAYMENT REPORTED (STORE DESK)] ====================\n");
+        sb.append("To Store Desk: +").append(storePhone).append("\n");
+        sb.append("--------------------------------------------------------------------------------------------\n");
+        sb.append("💰 *UPI PAYMENT REPORTED* - ").append(order.getOrderRef()).append("\n");
+        sb.append("*Customer:* ").append(order.getBuyerName()).append(" (").append(order.getBuyerPhone()).append(")\n");
+        sb.append("*Amount:* ₹").append(order.getGrandTotal()).append("\n");
+        sb.append("*UPI Ref / UTR:* ").append(ref).append("\n\n");
+        sb.append("👉 Verify credit in UPI app and click *Mark Paid* in Admin Orders.\n");
+        sb.append("============================================================================================\n");
+        log.info(sb.toString());
+    }
+
+    @Override
+    public void notifyOrderPaidCustomer(Order order) {
+        if (!order.isWhatsappOptIn()) {
+            return;
+        }
+        String targetPhone = getCustomerWhatsAppNumber(order);
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n==================== [WHATSAPP DISPATCH: PAYMENT RECEIVED] ====================\n");
+        sb.append("To: +91 ").append(targetPhone).append("\n");
+        sb.append("------------------------------------------------------------------------------\n");
+        sb.append("Dear ").append(order.getBuyerName()).append(",\n\n");
+        sb.append("✅ Payment of *₹").append(order.getGrandTotal()).append("* received for order *")
+          .append(order.getOrderRef()).append("* (Invoice *#").append(docRef(order)).append("*)!\n");
+        sb.append("Thank you for your payment — Balaji Electricals, Kalangani.\n");
+        sb.append("==============================================================================\n");
+        log.info(sb.toString());
+    }
+
+    @Override
+    public void notifyOrderRefundedCustomer(Order order) {
+        if (!order.isWhatsappOptIn()) {
+            return;
+        }
+        String targetPhone = getCustomerWhatsAppNumber(order);
+        var amount = order.getPaidAmount() != null ? order.getPaidAmount() : order.getGrandTotal();
+        String refText = order.getRefundReference() != null ? order.getRefundReference() : "N/A";
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n==================== [WHATSAPP DISPATCH: REFUND PROCESSED] ====================\n");
+        sb.append("To: +91 ").append(targetPhone).append("\n");
+        sb.append("------------------------------------------------------------------------------\n");
+        sb.append("Dear ").append(order.getBuyerName()).append(",\n\n");
+        sb.append("💸 Your refund of *₹").append(amount).append("* for cancelled order *")
+          .append(docRef(order)).append("* has been processed.\n");
+        sb.append("• *Refund Reference / UTR:* ").append(refText).append("\n\n");
+        sb.append("Please allow standard bank/UPI processing time if it is not visible yet. For queries, call 94421 90934.\n");
+        sb.append("==============================================================================\n");
+        log.info(sb.toString());
+    }
+
+    private static String docRef(Order order) {
+        return order.getInvoiceNumber() != null ? order.getInvoiceNumber() : order.getOrderRef();
     }
 
     @Override

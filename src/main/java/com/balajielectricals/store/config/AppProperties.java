@@ -20,7 +20,9 @@ public record AppProperties(
         @DefaultValue @Valid Cors cors,
         @DefaultValue Admin admin,
         @DefaultValue @Valid RateLimit rateLimit,
-        @DefaultValue @Valid WhatsApp whatsapp) {
+        @DefaultValue @Valid WhatsApp whatsapp,
+        @DefaultValue @Valid Orders orders,
+        @DefaultValue("http://localhost:5173") String frontendBaseUrl) {
 
     public record Jwt(
             @NotBlank @Size(min = 32, message = "app.jwt.secret (JWT_SECRET) must be at least 32 characters") String secret,
@@ -46,5 +48,10 @@ public record AppProperties(
             @DefaultValue("v20.0") String apiVersion,
             @DefaultValue("919442190934") String storeAlertPhone,
             @DefaultValue("true") boolean enabled) {
+    }
+
+    public record Orders(
+            @Min(1) @DefaultValue("30") int unpaidExpiryMinutes,
+            @Min(1) @DefaultValue("1440") int unpaidExpiryMinutesCash) {
     }
 }

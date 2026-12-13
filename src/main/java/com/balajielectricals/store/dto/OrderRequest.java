@@ -1,5 +1,6 @@
 package com.balajielectricals.store.dto;
 
+import com.balajielectricals.store.domain.PaymentMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -15,5 +16,6 @@ public record OrderRequest(
         /** Optional random id (e.g. a UUID) generated per checkout attempt; makes retries and double-clicks safe. */
         @Size(max = 64) String clientRequestId,
         Boolean whatsappOptIn,
-        @Size(max = 15) String whatsappPhone) {
+        @Size(max = 15) String whatsappPhone,
+        PaymentMethod paymentMethod) {
 }

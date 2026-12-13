@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,7 +31,7 @@ public class AdminOrderController {
         this.orderService = orderService;
     }
 
-    /** Newest first. Filters: status = PLACED|CONFIRMED|DELIVERED|CANCELLED, paymentStatus = PENDING|PAID. */
+    /** Newest first. Filters: status = PLACED|CONFIRMED|DELIVERED|CANCELLED, paymentStatus = PENDING|PAID|REFUND_PENDING|REFUNDED. */
     @GetMapping
     public PageResponse<OrderSummaryResponse> list(@RequestParam(required = false) OrderStatus status,
                                                    @RequestParam(required = false) PaymentStatus paymentStatus,
@@ -45,10 +46,13 @@ public class AdminOrderController {
         return orderService.get(id);
     }
 
-    /** Confirm (deducts stock), deliver, cancel (returns stock), and/or mark paid. */
+    /** Confirm (deducts stock), deliver, cancel (returns stock), mark paid, or mark refunded. */
     @PatchMapping("/{id}")
-    public OrderResponse update(@PathVariable Long id, @Valid @RequestBody OrderUpdateRequest request) {
-        return orderService.update(id, request);
+    public OrderResponse update(@PathVariable Long id,
+                                @Valid @RequestBody OrderUpdateRequest request,
+                                Authentication authentication) {
+        String adminUsername = authentication != null ? authentication.getName() : "admin";
+        return orderService.update(id, request, adminUsername);
     }
 
     /** Manually re-trigger WhatsApp order notification / invoice dispatch */
@@ -57,12 +61,13 @@ public class AdminOrderController {
         return orderService.resendWhatsApp(id);
     }
 
-    /** Download official GST Tax Invoice as PDF */
+    /** Download official GST Tax Invoice as PDF (returns 409 PAYMENT_PENDING if no invoice number yet). */
     @GetMapping(value = "/{id}/invoice-pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> downloadInvoicePdf(@PathVariable Long id) {
         byte[] pdf = orderService.getInvoicePdf(id);
         OrderResponse order = orderService.get(id);
-        String filename = "Invoice_" + order.invoiceNumber().replace("/", "_") + ".pdf";
+        String docNum = order.invoiceNumber() != null ? order.invoiceNumber() : order.orderRef();
+        String filename = "Invoice_" + docNum.replace("/", "_") + ".pdf";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(pdf);
