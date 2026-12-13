@@ -3,6 +3,7 @@ package com.balajielectricals.store.service;
 import com.balajielectricals.store.config.StoreProperties;
 import com.balajielectricals.store.domain.Order;
 import com.balajielectricals.store.domain.OrderItem;
+import com.balajielectricals.store.domain.OrderStatus;
 import com.lowagie.text.Document;
 import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
@@ -68,15 +69,26 @@ public class InvoicePdfGenerator {
             PdfPCell invoiceMetaCell = new PdfPCell();
             invoiceMetaCell.setBorder(Rectangle.NO_BORDER);
             invoiceMetaCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-            Paragraph pTaxInv = new Paragraph("GST TAX INVOICE", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new Color(15, 23, 42)));
+            boolean cancelled = order.getStatus() == OrderStatus.CANCELLED;
+            String heading = cancelled ? "GST TAX INVOICE (CANCELLED)" : "GST TAX INVOICE";
+            Paragraph pTaxInv = new Paragraph(heading, FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12,
+                    cancelled ? new Color(185, 28, 28) : new Color(15, 23, 42)));
             pTaxInv.setAlignment(Element.ALIGN_RIGHT);
             invoiceMetaCell.addElement(pTaxInv);
 
-            Paragraph pInvNum = new Paragraph("Invoice No: " + order.getInvoiceNumber(), boldFont);
+            String invNo = order.getInvoiceNumber() != null ? order.getInvoiceNumber() : "UNASSIGNED";
+            Paragraph pInvNum = new Paragraph("Invoice No: " + invNo, boldFont);
             pInvNum.setAlignment(Element.ALIGN_RIGHT);
             invoiceMetaCell.addElement(pInvNum);
 
-            Paragraph pInvDate = new Paragraph("Date: " + order.getInvoiceDate().format(DATE_FMT), regularFont);
+            if (order.getOrderRef() != null) {
+                Paragraph pRef = new Paragraph("Order Ref: " + order.getOrderRef(), smallFont);
+                pRef.setAlignment(Element.ALIGN_RIGHT);
+                invoiceMetaCell.addElement(pRef);
+            }
+
+            String invDate = order.getInvoiceDate() != null ? order.getInvoiceDate().format(DATE_FMT) : "PENDING";
+            Paragraph pInvDate = new Paragraph("Date: " + invDate, regularFont);
             pInvDate.setAlignment(Element.ALIGN_RIGHT);
             invoiceMetaCell.addElement(pInvDate);
 

@@ -20,6 +20,15 @@ public interface WhatsAppNotificationService {
     /** Sends cancellation alert to customer */
     void notifyOrderCancelledCustomer(Order order);
 
+    /** Sends alert to store desk when customer reports completing UPI payment */
+    void notifyPaymentReportedStoreAlert(Order order);
+
+    /** Sends payment receipt confirmation to customer when admin marks order PAID */
+    void notifyOrderPaidCustomer(Order order);
+
+    /** Sends refund confirmation + UTR reference to customer when admin marks order REFUNDED */
+    void notifyOrderRefundedCustomer(Order order);
+
     /** Sends electrician service booking confirmation to customer */
     void notifyBookingCustomer(ElectricianBooking booking);
 

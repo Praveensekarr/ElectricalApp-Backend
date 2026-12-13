@@ -3,7 +3,7 @@ package com.balajielectricals.store.service;
 import com.balajielectricals.store.config.AppProperties;
 import com.balajielectricals.store.domain.ElectricianBooking;
 import com.balajielectricals.store.domain.Order;
-import com.balajielectricals.store.domain.OrderItem;
+import com.balajielectricals.store.domain.PaymentMethod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -43,11 +43,22 @@ public class MetaWhatsAppCloudService implements WhatsAppNotificationService {
     public void notifyOrderPlacedCustomer(Order order) {
         if (!order.isWhatsappOptIn()) return;
         String phone = formatInternationalPhone(order.getWhatsappPhone() != null ? order.getWhatsappPhone() : order.getBuyerPhone());
+        boolean isCash = order.getPaymentMethod() == PaymentMethod.CASH_AT_STORE;
 
         StringBuilder text = new StringBuilder();
         text.append("Hello ").append(order.getBuyerName()).append("! Thank you for ordering from *Balaji Electricals*.\n\n");
-        text.append("We have received order *#").append(order.getInvoiceNumber()).append("* (₹").append(order.getGrandTotal()).append(").\n");
-        text.append("Our team is preparing your electrical supplies. You will receive an official GST invoice & delivery ETA once confirmed.\n");
+        text.append("We have received your order *").append(order.getOrderRef()).append("* (₹").append(order.getGrandTotal()).append(").\n");
+        if (isCash) {
+            text.append("Payment Method: *Pay at Store / Cash*. Our team will confirm your order shortly.\n");
+        } else {
+            text.append("Status: *Awaiting your UPI payment*. Your official GST invoice & delivery ETA will be sent once payment is verified.\n");
+        }
+        String baseUrl = (props.frontendBaseUrl() == null || props.frontendBaseUrl().isBlank()
+                ? "http://localhost:5173"
+                : props.frontendBaseUrl()).replaceAll("/+$", "");
+        text.append("Track, pay or cancel: ").append(baseUrl)
+            .append("/?order=").append(order.getId())
+            .append("&t=").append(order.getPublicToken());
 
         sendTextMessage(phone, text.toString());
     }
@@ -55,9 +66,10 @@ public class MetaWhatsAppCloudService implements WhatsAppNotificationService {
     @Override
     public void notifyOrderPlacedStoreAlert(Order order) {
         String phone = formatInternationalPhone(props.whatsapp().storeAlertPhone());
-        String text = "🚨 *NEW ORDER* - #" + order.getInvoiceNumber() + "\n" +
+        String text = "🚨 *NEW ORDER* - " + order.getOrderRef() + "\n" +
                 "Customer: " + order.getBuyerName() + " (" + order.getBuyerPhone() + ")\n" +
                 "Total: ₹" + order.getGrandTotal() + " (" + order.getItems().size() + " items)\n" +
+                "Payment: " + order.getPaymentMethod() + " (awaiting payment/confirmation)\n" +
                 "Fulfillment: " + order.getFulfillment();
         sendTextMessage(phone, text);
     }
@@ -113,7 +125,48 @@ public class MetaWhatsAppCloudService implements WhatsAppNotificationService {
     public void notifyOrderCancelledCustomer(Order order) {
         if (!order.isWhatsappOptIn()) return;
         String phone = formatInternationalPhone(order.getWhatsappPhone() != null ? order.getWhatsappPhone() : order.getBuyerPhone());
-        String text = "Dear " + order.getBuyerName() + ", your order #" + order.getInvoiceNumber() + " with Balaji Electricals has been cancelled. Any reserved stock has been released.";
+        String docNo = order.getInvoiceNumber() != null ? "#" + order.getInvoiceNumber() : order.getOrderRef();
+        String text = "Dear " + order.getBuyerName() + ", your order " + docNo + " with Balaji Electricals has been cancelled. Any reserved stock has been released.";
+        sendTextMessage(phone, text);
+    }
+
+    @Override
+    public void notifyPaymentReportedStoreAlert(Order order) {
+        String phone = formatInternationalPhone(props.whatsapp().storeAlertPhone());
+        String ref = order.getUpiReference() != null && !order.getUpiReference().isBlank()
+                ? order.getUpiReference()
+                : "Customer clicked I've Paid";
+        String text = "💰 *UPI PAYMENT REPORTED* - " + order.getOrderRef() + "\n" +
+                "Customer: " + order.getBuyerName() + " (" + order.getBuyerPhone() + ")\n" +
+                "Amount: ₹" + order.getGrandTotal() + "\n" +
+                "UTR / Ref: " + ref + "\n" +
+                "👉 Please verify in UPI app & click Mark Paid in Admin.";
+        sendTextMessage(phone, text);
+    }
+
+    @Override
+    public void notifyOrderPaidCustomer(Order order) {
+        if (!order.isWhatsappOptIn()) return;
+        String phone = formatInternationalPhone(order.getWhatsappPhone() != null ? order.getWhatsappPhone() : order.getBuyerPhone());
+        String inv = order.getInvoiceNumber() != null ? order.getInvoiceNumber() : order.getOrderRef();
+        String text = "✅ Dear " + order.getBuyerName() + ",\n\n" +
+                "We have received your payment of *₹" + order.getGrandTotal() + "* for order *" +
+                order.getOrderRef() + "* (Invoice *#" + inv + "*).\n" +
+                "Thank you for choosing *Balaji Electricals, Kalangani*!";
+        sendTextMessage(phone, text);
+    }
+
+    @Override
+    public void notifyOrderRefundedCustomer(Order order) {
+        if (!order.isWhatsappOptIn()) return;
+        String phone = formatInternationalPhone(order.getWhatsappPhone() != null ? order.getWhatsappPhone() : order.getBuyerPhone());
+        var amount = order.getPaidAmount() != null ? order.getPaidAmount() : order.getGrandTotal();
+        String docNo = order.getInvoiceNumber() != null ? "#" + order.getInvoiceNumber() : order.getOrderRef();
+        String refText = order.getRefundReference() != null ? order.getRefundReference() : "N/A";
+        String text = "💸 Dear " + order.getBuyerName() + ",\n\n" +
+                "Your refund of *₹" + amount + "* for cancelled order *" + docNo + "* has been processed.\n" +
+                "• *Refund Reference / UTR:* " + refText + "\n\n" +
+                "For any queries, reply here or call 94421 90934 — *Balaji Electricals, Kalangani*.";
         sendTextMessage(phone, text);
     }
 

@@ -3,6 +3,7 @@ package com.balajielectricals.store.service;
 import com.balajielectricals.store.config.StoreProperties;
 import com.balajielectricals.store.domain.Order;
 import com.balajielectricals.store.domain.OrderItem;
+import com.balajielectricals.store.dto.OrderPaymentStatusResponse;
 import com.balajielectricals.store.dto.OrderResponse;
 import com.balajielectricals.store.dto.OrderSummaryResponse;
 import com.balajielectricals.store.dto.PricingResponse;
@@ -40,18 +41,42 @@ public class OrderMapper {
                 o.getGrandTotal(), o.getTotalSavings(), o.isFreeDelivery(), store.freeDeliveryThreshold());
     }
 
+    public OrderResponse toCustomerResponse(Order o) {
+        return toResponse(o, o.getPublicToken());
+    }
+
     public OrderResponse toResponse(Order o) {
+        return toResponse(o, null);
+    }
+
+    private OrderResponse toResponse(Order o, String publicToken) {
         return new OrderResponse(
-                o.getId(), o.getInvoiceNumber(), o.getInvoiceDate(), o.getStatus(), o.getPaymentStatus(), o.getPaidAt(),
+                o.getId(), o.getOrderRef(), publicToken, o.getInvoiceNumber(), o.getInvoiceDate(),
+                o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(), o.getPaidAt(),
+                o.getPaidAmount(), o.getPaidBy(),
                 new OrderResponse.Seller(store.name(), store.address(), store.phones(), o.getSellerGstin()),
                 new OrderResponse.Buyer(o.getBuyerName(), o.getBuyerPhone(), o.getBuyerAddress(), o.getBuyerGstin()),
                 o.getFulfillment(), toPricing(o), o.getCreatedAt(),
-                o.isWhatsappOptIn(), o.getWhatsappPhone(), o.getEstimatedDeliveryTime(), o.getWhatsappStatus());
+                o.isWhatsappOptIn(), o.getWhatsappPhone(), o.getEstimatedDeliveryTime(), o.getWhatsappStatus(),
+                o.getUpiReference(), o.getPaymentReportedAt(),
+                o.getRefundReference(), o.getRefundedBy(), o.getRefundedAt());
     }
 
     public OrderSummaryResponse toSummary(Order o) {
-        return new OrderSummaryResponse(o.getId(), o.getInvoiceNumber(), o.getInvoiceDate(), o.getStatus(),
-                o.getPaymentStatus(), o.getBuyerName(), o.getBuyerPhone(), o.getGrandTotal(), o.getCreatedAt(),
-                o.getEstimatedDeliveryTime(), o.getWhatsappStatus());
+        return new OrderSummaryResponse(o.getId(), o.getOrderRef(), o.getInvoiceNumber(), o.getInvoiceDate(),
+                o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(),
+                o.getBuyerName(), o.getBuyerPhone(), o.getGrandTotal(), o.getCreatedAt(),
+                o.getEstimatedDeliveryTime(), o.getWhatsappStatus(), o.getUpiReference(), o.getPaymentReportedAt(),
+                o.getPaidAmount(), o.getPaidBy(), o.getPaidAt(),
+                o.getRefundReference(), o.getRefundedBy(), o.getRefundedAt());
+    }
+
+    public OrderPaymentStatusResponse toPaymentStatus(Order o) {
+        return new OrderPaymentStatusResponse(
+                o.getId(), o.getOrderRef(), o.getInvoiceNumber(), o.getInvoiceDate(),
+                o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(),
+                o.getPaidAt(), o.getPaidAmount(), o.getPaidBy(),
+                o.getUpiReference(), o.getPaymentReportedAt(),
+                o.getRefundReference(), o.getRefundedBy(), o.getRefundedAt());
     }
 }

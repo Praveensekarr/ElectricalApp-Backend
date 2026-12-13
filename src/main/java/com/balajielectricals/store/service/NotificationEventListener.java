@@ -6,7 +6,10 @@ import com.balajielectricals.store.event.OrderEvents.BookingCreatedEvent;
 import com.balajielectricals.store.event.OrderEvents.OrderCancelledEvent;
 import com.balajielectricals.store.event.OrderEvents.OrderConfirmedEvent;
 import com.balajielectricals.store.event.OrderEvents.OrderDeliveredEvent;
+import com.balajielectricals.store.event.OrderEvents.OrderPaidEvent;
 import com.balajielectricals.store.event.OrderEvents.OrderPlacedEvent;
+import com.balajielectricals.store.event.OrderEvents.OrderRefundedEvent;
+import com.balajielectricals.store.event.OrderEvents.PaymentReportedEvent;
 import com.balajielectricals.store.repository.ElectricianBookingRepository;
 import com.balajielectricals.store.repository.OrderRepository;
 import org.slf4j.Logger;
@@ -45,18 +48,18 @@ public class NotificationEventListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderPlaced(OrderPlacedEvent event) {
         Order order = orderRepository.findById(event.order().getId()).orElse(event.order());
-        log.info("Processing asynchronous notifications for placed order #{}", order.getInvoiceNumber());
+        log.info("Processing asynchronous notifications for placed order {}", order.getOrderRef());
         try {
             whatsApp.notifyOrderPlacedCustomer(order);
             updateOrderStatus(order.getId(), "SENT", null);
         } catch (Exception e) {
-            log.error("Failed to dispatch customer WhatsApp for placed order #{}: {}", order.getInvoiceNumber(), e.getMessage());
+            log.error("Failed to dispatch customer WhatsApp for placed order {}: {}", order.getOrderRef(), e.getMessage());
             updateOrderStatus(order.getId(), "FAILED", e.getMessage());
         }
         try {
             whatsApp.notifyOrderPlacedStoreAlert(order);
         } catch (Exception e) {
-            log.warn("Failed to dispatch store-desk WhatsApp alert for order #{}: {}", order.getInvoiceNumber(), e.getMessage());
+            log.warn("Failed to dispatch store-desk WhatsApp alert for order {}: {}", order.getOrderRef(), e.getMessage());
         }
     }
 
@@ -100,6 +103,45 @@ public class NotificationEventListener {
             whatsApp.notifyOrderCancelledCustomer(order);
         } catch (Exception e) {
             log.error("Failed to dispatch cancellation WhatsApp for order #{}: {}", order.getInvoiceNumber(), e.getMessage());
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onPaymentReported(PaymentReportedEvent event) {
+        Order order = orderRepository.findById(event.order().getId()).orElse(event.order());
+        try {
+            whatsApp.notifyPaymentReportedStoreAlert(order);
+        } catch (Exception e) {
+            log.warn("Failed to dispatch payment-reported alert for order #{}: {}", order.getInvoiceNumber(), e.getMessage());
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onOrderPaid(OrderPaidEvent event) {
+        Order order = orderRepository.findById(event.order().getId()).orElse(event.order());
+        try {
+            whatsApp.notifyOrderPaidCustomer(order);
+        } catch (Exception e) {
+            log.warn("Failed to dispatch payment receipt WhatsApp for order #{}: {}", order.getInvoiceNumber(), e.getMessage());
+        }
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onOrderRefunded(OrderRefundedEvent event) {
+        Order order = orderRepository.findById(event.order().getId()).orElse(event.order());
+        String ref = order.getInvoiceNumber() != null ? order.getInvoiceNumber() : order.getOrderRef();
+        try {
+            whatsApp.notifyOrderRefundedCustomer(order);
+            updateOrderStatus(order.getId(), "SENT", null);
+        } catch (Exception e) {
+            log.warn("Failed to dispatch refund WhatsApp for order {}: {}", ref, e.getMessage());
+            updateOrderStatus(order.getId(), "FAILED", e.getMessage());
         }
     }
 

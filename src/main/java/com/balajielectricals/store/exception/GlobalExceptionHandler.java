@@ -62,8 +62,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<ApiError> handleOptimisticLock(OptimisticLockingFailureException ex, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(error(409, "CONCURRENT_MODIFICATION",
-                "This record was changed by someone else. Reload and try again.", request.getRequestURI(), null));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error(409, "CONCURRENT_UPDATE",
+                "This record was updated by another request. Please retry.", request.getRequestURI(), null));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
